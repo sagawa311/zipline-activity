@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>売上達成率＆呼び込み計算ツール MAX</title>
+    <style>
+        :root {
+            --primary-color: #007BFF;
+            --success-color: #28a745;
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+            color: #111;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        /* 倍率ボタンのスタイル */
+        .target-buttons {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            border: 2px solid #ddd;
+            background: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn.active {
+            background: var(--primary-color);
+            color: #fff;
+            border-color: var(--primary-color);
+        }
+
+        .result-box {
+            background: #f8f9fa;
+            border-left: 5px solid var(--primary-color);
+            padding: 12px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+
+        .result-title {
+            font-weight: bold;
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .highlight {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #d9534f;
+        }
+
+        .success-text {
+            color: var(--success-color);
+            font-weight: bold;
+        }
+
+        .custom-section {
+            border-top: 2px dashed #ddd;
+            margin-top: 25px;
+            padding-top: 15px;
+        }
+
+        .custom-card {
+            background: #eef7ff;
+            border: 1px solid #bce0ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 売上達成シミュレーター</h1>
+
+    <div class="input-group">
+        <label for="targetInput">🎯 今日のベース売上目標 (円)</label>
+        <input type="number" id="targetInput" placeholder="例: 300000" oninput="calculate()">
+    </div>
+
+    <label>🔥 今日の狙い（目標倍率）</label>
+    <div class="target-buttons">
+        <button class="btn active" onclick="changeRate(1.0, this)">100%</button>
+        <button class="btn" onclick="changeRate(1.5, this)">150%</button>
+        <button class="btn" onclick="changeRate(2.0, this)">200%</button>
+        <button class="btn" onclick="changeRate(2.5, this)">250%</button>
+    </div>
+
+    <div class="input-group">
+        <label for="currentInput">⛰️ 現在の売上 (円)</label>
+        <input type="number" id="currentInput" placeholder="例: 210000" oninput="calculate()">
+    </div>
+
+    <div class="result-box">
+        <div id="statusOutput">目標と現在の売上を入力してください。</div>
+    </div>
+
+    <div id="simplePlan" style="display: none;">
+        <div class="result-box" style="border-left-color: #6c757d;">
+            <div class="result-title">💡 狙う目標に対して単品で集客する場合</div>
+            <p>・<b>ツアー</b> (5,000円) だけなら：あと <span id="tourOnly" class="highlight">0</span> 人</p>
+            <p>・<b>ワンフライト</b> (3,000円) だけなら：あと <span id="flightOnly" class="highlight">0</span> 人</p>
+        </div>
+
+        <div class="custom-section">
+            <label class="result-title">⚙️ カスタム</label>
+            <p style="font-size: 0.85rem; color: #666; margin: 0 0 10px 0;">ツアーの予約・見込み人数を入れると、残りワンフライトの必要人数が出ます</p>
+            
+            <div class="input-group">
+                <label for="customTour">ツアーで呼び込める予定人数</label>
+                <input type="number" id="customTour" value="0" min="0" oninput="calculate()">
+            </div>
+
+            <div class="custom-card">
+                👉 ワンフライト (3,000円) は あと <span id="customFlightOutput" class="highlight">0</span> 人で目標達成！
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 現在選択されている目標の倍率（初期値は1倍 = 100%）
+let currentRate = 1.0;
+
+function changeRate(rate, buttonElement) {
+    currentRate = rate;
+    
+    // ボタンの見た目（アクティブ状態）を切り替える
+    const buttons = document.querySelectorAll('.target-buttons .btn');
+    buttons.forEach(btn => btn.classList.remove('active'));
+    buttonElement.classList.add('active');
+    
+    // 再計算
+    calculate();
+}
+
+function calculate() {
+    const baseTarget = parseFloat(document.getElementById('targetInput').value) || 0;
+    const current = parseFloat(document.getElementById('currentInput').value) || 0;
+    const customTourCount = parseInt(document.getElementById('customTour').value) || 0;
+
+    const statusOutput = document.getElementById('statusOutput');
+    const simplePlan = document.getElementById('simplePlan');
+
+    if (baseTarget <= 0) {
+        statusOutput.innerHTML = "ベース目標売上を入力してください。";
+        simplePlan.style.display = "none";
+        return;
+    }
+
+    simplePlan.style.display = "block";
+
+    // 選択された倍率を掛けた「現在の狙うターゲット金額」を計算
+    const activeTarget = baseTarget * currentRate;
+
+    // 現在の達成率は、常に「ベースの目標（100%）」に対して何％かで計算
+    const progress = ((current / baseTarget) * 100).toFixed(1);
+    
+    // 残り金額は「狙うターゲット金額」から引く
+    const remaining = activeTarget - current;
+
+    // 現在のステータス表示を更新
+    let statusText = `現在の達成率: <b>${progress}%</b> (ベース目標に対して)<br>`;
+    if (currentRate > 1.0) {
+        statusText += `🔥 <b>${currentRate * 100}%目標（${activeTarget.toLocaleString()}円）</b>に挑戦中！<br>`;
+    }
+
+    if (remaining <= 0) {
+        statusText += `🎉 <b>選択した目標を達成しました！さらに上を目指せます！</b>`;
+        statusOutput.innerHTML = statusText;
+        document.getElementById('tourOnly').innerText = "0";
+        document.getElementById('flightOnly').innerText = "0";
+        document.getElementById('customFlightOutput').innerText = "0";
+        return;
+    }
+
+    statusText += `狙う目標まであと: <span class="highlight">${remaining.toLocaleString()}円</span>`;
+    statusOutput.innerHTML = statusText;
+
+    // 単品での必要人数計算（端数切り上げ）
+    const tourOnlyCount = Math.ceil(remaining / 5000);
+    const flightOnlyCount = Math.ceil(remaining / 3000);
+
+    document.getElementById('tourOnly').innerText = tourOnlyCount;
+    document.getElementById('flightOnly').innerText = flightOnlyCount;
+
+    // カスタム計算：ツアー人数からワンフライトの必要人数を出す
+    const tourSales = customTourCount * 5000;
+    const customRemaining = remaining - tourSales;
+
+    if (customRemaining <= 0) {
+        document.getElementById('customFlightOutput').innerHTML = "<span class='success-text'>0 (ツアーだけでこの目標を達成！)</span>";
+    } else {
+        const customFlightCount = Math.ceil(customRemaining / 3000);
+        document.getElementById('customFlightOutput').innerText = customFlightCount;
+    }
+}
+</script>
+
+</body>
+</html>
